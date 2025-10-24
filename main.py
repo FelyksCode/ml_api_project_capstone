@@ -24,21 +24,10 @@ async def predict(file: UploadFile = File(...)):
     contents = await file.read()
     df = pd.read_csv(io.BytesIO(contents))
 
-    # Define numeric features your model was trained on
-    required_features = ["Age", "Transaction_Amount", "Account_Balance", "Device_Type_Mobile"]
+    # Convert all columns to numeric
+    X = df.apply(pd.to_numeric, errors="coerce").fillna(0)
 
-    # Check for missing columns
-    missing = [c for c in required_features if c not in df.columns]
-    if missing:
-        return {"error": f"Missing required columns: {missing}"}
-
-    # Extract only the required numeric features
-    X = df[required_features].copy()
-
-    # Ensure numeric conversion
-    X = X.apply(pd.to_numeric, errors="coerce").fillna(0)
-
-    # Validate shape
+    # Check column count matches model input
     if X.shape[1] != model.n_features_in_:
         return {
             "error": f"Feature count mismatch: model expects {model.n_features_in_}, got {X.shape[1]}"
@@ -49,15 +38,12 @@ async def predict(file: UploadFile = File(...)):
     y_proba = model.predict_proba(X)[:, 1]
 
     # Attach results to the original data
-    df["is_fraud"] = y_pred
+    df["is_fraud"] = (y_pred > 0).astype(int)
     df["probability"] = y_proba
-
-    # Convert to JSON output
-    results = df.to_dict(orient="records")
 
     return {
         "file_name": file.filename,
         "total_rows": len(df),
-        "total_fraud_detected": int(df["is_fraud"].sum()),
-        "predictions": results,
+        "total_fraud_detected": int(df['is_fraud'].sum()),
+        "predictions": df.to_dict(orient="records")
     }

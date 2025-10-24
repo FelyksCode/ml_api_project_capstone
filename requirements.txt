@@ -5,4 +5,5 @@ joblib
 numpy
 pandas
 pydantic
+scikit-learn
 python-multipart
